@@ -1,9 +1,18 @@
-FROM php:8.2-apache
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
 
-RUN a2enmod rewrite
+COPY FakeInfo.Api.csproj ./
+RUN dotnet restore
 
-RUN docker-php-ext-install mysqli pdo pdo_mysql
+COPY . .
+RUN dotnet publish FakeInfo.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
-COPY apache/000-default.conf /etc/apache2/sites-available/000-default.conf
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
 
-WORKDIR /var/www/html
+COPY --from=build /app/publish .
+
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "FakeInfo.Api.dll"]
